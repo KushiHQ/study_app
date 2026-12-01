@@ -1,6 +1,6 @@
 // One lesson block → one native view (study_web_app src/lib/ui/blocks/Blocks.svelte).
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -11,6 +11,7 @@ import { highlightCode } from '../../lib/highlight';
 import { alpha, fonts, mix, radius, useTheme, type HueSet } from '../../lib/theme';
 import { DisplayMath, Grid, Html, useHtmlCtx } from '../Html';
 import { CodeRuns } from '../CodeRuns';
+import { HorizontalScrollFrame } from '../HorizontalScrollFrame';
 import { LuminousBg, Press, T, hair } from '../ui';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { KushiEmoji, type KushiEmojiName } from '../KushiEmoji';
@@ -85,7 +86,7 @@ function BlockView({ b, hue, width, autoplay, onLongPress, onStepReveal }: { b: 
 				return (
 					<Box hue={hue}>
 						<Eye hue={hue}>{b.title}</Eye>
-						<DisplayMath tex={b.tex} color={t.fg} size={19} />
+						<DisplayMath tex={b.tex} color={t.fg} size={19} hue={hue} />
 						<Html html={b.html} hue={hue} style={{ fontSize: 16, lineHeight: 25 }} />
 					</Box>
 				);
@@ -341,7 +342,6 @@ function Compare({ title, headers, rows, hue }: { title: string; headers: string
 		<View style={{ gap: 8 }}>
 			<Eye hue={hue}>{title}</Eye>
 			<Grid rows={grid} c={c} />
-			<T v="small">Swipe the table sideways to see every column.</T>
 		</View>
 	);
 }
@@ -370,11 +370,12 @@ function Code({ lang, code, html, caption, hue }: { lang: string; code: string; 
 						{copied ? <Check size={16} color={t.success} /> : <Copy size={16} color={t.muted} />}
 					</Press>
 				</View>
-				<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: 14 }}>
+				<HorizontalScrollFrame hue={hue} controlsInset={12} contentContainerStyle={{ padding: 14 }}>
 					<Text selectable style={{ fontFamily: fonts.mono, fontSize: 13, lineHeight: 20, color: t.fg }}>
 						<CodeRuns runs={runs} palette={t} />
 					</Text>
-				</ScrollView>
+				</HorizontalScrollFrame>
+				<View style={{ height: 4 }} />
 			</View>
 			{caption ? <Html html={caption} hue={hue} style={{ fontSize: 14, lineHeight: 21, color: t.muted }} /> : null}
 		</View>

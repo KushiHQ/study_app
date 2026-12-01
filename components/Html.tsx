@@ -1,15 +1,16 @@
 // Lesson HTML drawn as native text. Inline runs (strong, em, code, $maths$)
 // become nested <Text>; block tags (p, lists, tables, pre, svg) become views.
 import { memo, useMemo, type ReactNode } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { parse, textOf, type HNode } from '../lib/html';
 import { highlightCode } from '../lib/highlight';
-import { splitMath, texToSvg } from '../lib/mathjax';
+import { splitMath, texToSvg, type Piece } from '../lib/mathjax';
 import { alpha, fonts, useTheme, type HueSet, type Palette } from '../lib/theme';
 import { useStudyPrefs } from '../lib/prefs';
 import { SvgTree } from './SvgTree';
 import { CodeRuns } from './CodeRuns';
+import { HorizontalScrollFrame } from './HorizontalScrollFrame';
 
 const BLOCK = new Set(['p', 'ul', 'ol', 'li', 'table', 'pre', 'blockquote', 'div', 'svg', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'figure', 'hr', 'dl', 'section', 'aside', 'details']);
 
@@ -50,6 +51,15 @@ interface Ctx {
 	numberOfLines?: number;
 }
 
+const WIDE_INLINE_MATH_EX = 18;
+
+function isBlockMath(p: Piece): boolean {
+	if (p.kind !== 'math') return false;
+	if (p.display) return true;
+	const m = texToSvg(p.tex, false);
+	return !!m && m.width > WIDE_INLINE_MATH_EX;
+}
+
 /** Groups consecutive inline nodes into one <Text>, renders block nodes as views. */
 function blocks(nodes: HNode[], c: Ctx, key: string): ReactNode[] {
 	const out: ReactNode[] = [];
@@ -58,15 +68,15 @@ function blocks(nodes: HNode[], c: Ctx, key: string): ReactNode[] {
 		if (!run.length) return;
 		const r = run;
 		run = [];
-		// Display maths ($$…$$) in a run splits it into its own block.
+		// Display maths ($$…$$) or wide inline formulas split out into their own scrollable block.
 		const pieces = r.length === 1 && r[0].name === '#text' ? splitMath(r[0].text ?? '') : null;
-		if (pieces && pieces.some((p) => p.kind === 'math' && p.display)) {
+		if (pieces && pieces.some(isBlockMath)) {
 			let inl: ReactNode[] = [];
 			pieces.forEach((p, i) => {
-				if (p.kind === 'math' && p.display) {
-					if (inl.length) out.push(textBox(inl, c, `${key}-${out.length}`));
+				if (p.kind === 'math' && isBlockMath(p)) {
+					if (inl.length && inl.some((x) => typeof x !== 'string' || x.trim())) out.push(textBox(inl, c, `${key}-${out.length}`));
 					inl = [];
-					out.push(<DisplayMath key={`${key}-m${out.length}`} tex={p.tex} color={c.base.color as string} />);
+					out.push(<DisplayMath key={`${key}-m${out.length}`} tex={p.tex} color={c.base.color as string} size={c.base.fontSize ?? 16} hue={c.hue} />);
 				} else inl.push(p.kind === 'text' ? p.text : <InlineMath key={i} tex={p.tex} color={c.base.color as string} size={c.base.fontSize ?? 16} />);
 			});
 			if (inl.length && inl.some((x) => typeof x !== 'string' || x.trim())) out.push(textBox(inl, c, `${key}-${out.length}`));
@@ -78,8 +88,8 @@ function blocks(nodes: HNode[], c: Ctx, key: string): ReactNode[] {
 	};
 	nodes.forEach((n) => {
 		if (n.name === '#text' || !BLOCK.has(n.name)) {
-			// display maths in a mixed run: split on the fly
-			if (n.name === '#text' && /\$\$[\s\S]+?\$\$/.test(n.text ?? '')) {
+			// display maths or wide inline maths in a mixed run: split on the fly
+			if (n.name === '#text' && splitMath(n.text ?? '').some(isBlockMath)) {
 				flush();
 				run = [n];
 				flush();
@@ -251,7 +261,7 @@ function block(n: HNode, c: Ctx, key: string): ReactNode {
 				</View>
 			);
 		case 'pre':
-			return <FencedCode key={key} node={n} palette={t} />;
+			return <FencedCode key={key} node={n} palette={t} hue={c.hue} />;
 		case 'hr':
 			return <View key={key} style={{ height: StyleSheet.hairlineWidth * 2, backgroundColor: t.line2 }} />;
 		case 'table':
@@ -274,18 +284,18 @@ function marker(i: number, type?: string) {
 	return String(i);
 }
 
-function FencedCode({ node, palette }: { node: HNode; palette: Palette }) {
+function FencedCode({ node, palette, hue }: { node: HNode; palette: Palette; hue?: HueSet }) {
 	const runs = useMemo(() => {
 		const code = node.children.find((child) => child.name === 'code');
 		const language = /(?:^|\s)language-([^\s]+)/.exec(code?.attrs.class ?? node.attrs.class ?? '')?.[1];
 		return highlightCode(textOf(node.children), language, node.children);
 	}, [node]);
 	return (
-		<ScrollView horizontal style={{ backgroundColor: palette.surface2, borderRadius: 12 }} contentContainerStyle={{ padding: 12 }}>
+		<HorizontalScrollFrame hue={hue} style={{ backgroundColor: palette.surface2, borderRadius: 12 }} contentContainerStyle={{ padding: 12 }}>
 			<Text style={{ fontFamily: fonts.mono, fontSize: 13, lineHeight: 19, color: palette.fg }} selectable>
 				<CodeRuns runs={runs} palette={palette} />
 			</Text>
-		</ScrollView>
+		</HorizontalScrollFrame>
 	);
 }
 
@@ -302,7 +312,7 @@ export function Grid({ rows, c }: { rows: { head: boolean; nodes: HNode[] }[][];
 	const cols = Math.max(...rows.map((r) => r.length), 1);
 	const w = cols <= 2 ? 160 : 150;
 	return (
-		<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: t.line2 }}>
+		<HorizontalScrollFrame hue={c.hue} style={{ borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: t.line2 }}>
 			<View>
 				{rows.map((r, ri) => (
 					<View key={ri} style={{ flexDirection: 'row', backgroundColor: r.every((x) => x.head) ? (c.hue?.wash ?? t.surface2) : ri % 2 ? t.surface2 : t.surface }}>
@@ -316,7 +326,7 @@ export function Grid({ rows, c }: { rows: { head: boolean; nodes: HNode[] }[][];
 					</View>
 				))}
 			</View>
-		</ScrollView>
+		</HorizontalScrollFrame>
 	);
 }
 
@@ -332,25 +342,28 @@ export function InlineMath({ tex, color, size }: { tex: string; color: string; s
 	const m = texToSvg(tex, false);
 	if (!m) return <Text style={{ fontFamily: fonts.mono, color }}>{tex}</Text>;
 	const ex = size * EX;
-	const w = Number.isFinite(m.width * ex) && m.width * ex > 0 ? Math.max(1, m.width * ex) : 1;
-	const h = Number.isFinite(m.height * ex) && m.height * ex > 0 ? Math.max(1, m.height * ex) : 1;
+	const svgW = Number.isFinite(m.width * ex) && m.width * ex > 0 ? Math.max(1, Math.ceil(m.width * ex)) : 1;
+	const svgH = Number.isFinite(m.height * ex) && m.height * ex > 0 ? Math.max(1, Math.ceil(m.height * ex)) : 1;
 	const ty = Number.isFinite(m.valign * ex) ? -m.valign * ex * 0.5 : 0;
+	// Android Fabric inline Views inside <Text> under-reserve placeholder width by ~15–20%,
+	// causing trailing words (e.g. "mW", "dB") to overlap the right edge of the SVG.
+	const boxW = Platform.OS === 'android' ? Math.ceil(svgW * 1.22) + 6 : svgW + 4;
 	return (
-		<View style={{ width: w, height: h, transform: [{ translateY: ty }] }}>
-			<SvgXml xml={m.xml} width={w} height={h} color={color} />
+		<View style={{ width: boxW, height: svgH, justifyContent: 'center', alignItems: 'flex-start', transform: [{ translateY: ty }] }}>
+			<SvgXml xml={m.xml} width={svgW} height={svgH} color={color} />
 		</View>
 	);
 }
 
-export function DisplayMath({ tex, color, size = 17 }: { tex: string; color: string; size?: number }) {
+export function DisplayMath({ tex, color, size = 17, hue }: { tex: string; color: string; size?: number; hue?: HueSet }) {
 	const m = texToSvg(tex, true);
 	if (!m) return <Text style={{ fontFamily: fonts.mono, color, textAlign: 'center' }}>{tex}</Text>;
 	const ex = size * EX * 1.05;
-	const w = Number.isFinite(m.width * ex) && m.width * ex > 0 ? Math.max(1, m.width * ex) : 1;
-	const h = Number.isFinite(m.height * ex) && m.height * ex > 0 ? Math.max(1, m.height * ex) : 1;
+	const w = Number.isFinite(m.width * ex) && m.width * ex > 0 ? Math.max(1, Math.ceil(m.width * ex)) : 1;
+	const h = Number.isFinite(m.height * ex) && m.height * ex > 0 ? Math.max(1, Math.ceil(m.height * ex)) : 1;
 	return (
-		<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 4 }}>
+		<HorizontalScrollFrame hue={hue} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 4 }}>
 			<SvgXml xml={m.xml} width={w} height={h} color={color} />
-		</ScrollView>
+		</HorizontalScrollFrame>
 	);
 }

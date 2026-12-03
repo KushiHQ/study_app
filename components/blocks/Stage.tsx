@@ -428,10 +428,7 @@ export function Stage({ block, hue, width, autoplay }: { block: StageBlock; hue:
 			style={{
 				width: stageW,
 				height: stageH,
-				backgroundColor: t.name === 'night' ? '#080D1C' : t.surface2,
-				borderRadius: 12,
-				borderWidth: hair,
-				borderColor: t.line2,
+				backgroundColor: 'transparent',
 				position: 'relative'
 			}}
 		>
@@ -521,9 +518,9 @@ export function Stage({ block, hue, width, autoplay }: { block: StageBlock; hue:
 		>
 			<LuminousBg from={mix(hue.base, t.name === 'night' ? 9 : 6, t.surface)} to={t.surface} borderRadius={radius.md} />
 
-			{/* Header */}
-			<View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+			{/* Header (hint stacks cleanly underneath so title never squeezes vertically) */}
+			<View style={{ gap: 8 }}>
+				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
 					<View
 						style={{
 							width: 30,
@@ -546,8 +543,18 @@ export function Stage({ block, hue, width, autoplay }: { block: StageBlock; hue:
 					</View>
 				</View>
 				{block.hint ? (
-					<View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: t.surface2, borderWidth: hair, borderColor: t.line2 }}>
-						<Text style={{ fontFamily: fonts.mono, fontSize: 10.5, color: t.muted }}>{block.hint}</Text>
+					<View
+						style={{
+							alignSelf: 'flex-start',
+							paddingHorizontal: 10,
+							paddingVertical: 4,
+							borderRadius: radius.pill,
+							backgroundColor: alpha(t.fg, 0.05),
+							borderWidth: hair,
+							borderColor: t.line2
+						}}
+					>
+						<Text style={{ fontFamily: fonts.mono, fontSize: 11, color: t.muted }}>{block.hint}</Text>
 					</View>
 				) : null}
 			</View>
@@ -562,7 +569,7 @@ export function Stage({ block, hue, width, autoplay }: { block: StageBlock; hue:
 			{/* Active Step Explanation Card */}
 			<View
 				style={{
-					backgroundColor: t.name === 'night' ? '#0B1224' : t.surface2,
+					backgroundColor: t.surface2,
 					borderRadius: 12,
 					borderLeftWidth: 3.5,
 					borderLeftColor: accentColor,

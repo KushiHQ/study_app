@@ -15,7 +15,7 @@ import Animated, {
 	withTiming
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import Svg, { Defs, Line, Marker, Path, Rect, Text as SText } from 'react-native-svg';
+import Svg, { Defs, Line, Marker, Path, Polygon, Rect, Text as SText } from 'react-native-svg';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react-native';
 import type { StageArrow, StageBlock, StageDecor, StageStep, StageToken, StageTone } from '../../lib/api/types';
 import { alpha, fonts, mix, radius, useTheme, type HueSet, type Palette } from '../../lib/theme';
@@ -29,7 +29,7 @@ const AnimatedLine = Animated.createAnimatedComponent(Line);
 const SPEEDS: AnimSpeed[] = [0.75, 1, 1.25, 1.5, 2];
 const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
 
-const BEAT_DELAY_MS: Record<0 | 1 | 2, number> = { 0: 0, 1: 240, 2: 380 };
+const BEAT_DELAY_MS: Record<0 | 1 | 2, number> = { 0: 0, 1: 150, 2: 260 };
 
 function toneColors(tone: StageTone | undefined, t: Palette): { bg: string; border: string; fg: string; accent: string; dashed?: boolean } {
 	const dark = t.name === 'night';
@@ -70,7 +70,7 @@ function toneColors(tone: StageTone | undefined, t: Palette): { bg: string; bord
 }
 
 const words = (st: StageStep) => (st.title + ' ' + st.html.replace(/<[^>]+>/g, ' ')).trim().split(/\s+/).filter(Boolean).length;
-const stepDur = (st: StageStep) => Math.max(1250, Math.min(3400, 850 + 75 * words(st)));
+const stepDur = (st: StageStep) => Math.max(950, Math.min(2400, 620 + 50 * words(st)));
 
 function AnimatedTokenCell({
 	tok,
@@ -101,7 +101,7 @@ function AnimatedTokenCell({
 	const startDy = tok.from ? (tok.from[1] - tok.row) * stepY : 0;
 	const beat = tok.beat ?? 0;
 	const delay = Math.round(BEAT_DELAY_MS[beat] / Math.max(0.5, Math.min(2, speed)));
-	const dur = Math.round((tok.from ? 360 : 200) / Math.max(0.5, Math.min(2, speed)));
+	const dur = Math.round((tok.from ? 260 : 150) / Math.max(0.5, Math.min(2, speed)));
 	const targetOp = tok.opacity ?? 1;
 
 	const tx = useSharedValue(startDx);
@@ -217,7 +217,22 @@ function AnimatedStageArrow({
 	const color = toneColors(tone, t).accent;
 	const beat = arrow.beat ?? 0;
 	const delay = Math.round(BEAT_DELAY_MS[beat] / Math.max(0.5, Math.min(2, speed)));
-	const dur = Math.round(280 / Math.max(0.5, Math.min(2, speed)));
+	const dur = Math.round(210 / Math.max(0.5, Math.min(2, speed)));
+
+	// Explicit arrowhead triangle at (ex, ey) pointing along (dx, dy) — 100% reliable on Android & iOS Fabric!
+	const ux = dx / dist;
+	const uy = dy / dist;
+	const headLen = 9;
+	const headW = 5;
+	const tipX = ex + ux * 2;
+	const tipY = ey + uy * 2;
+	const baseX = tipX - ux * headLen;
+	const baseY = tipY - uy * headLen;
+	const leftX = baseX - uy * headW;
+	const leftY = baseY + ux * headW;
+	const rightX = baseX + uy * headW;
+	const rightY = baseY - ux * headW;
+	const headPoints = `${tipX},${tipY} ${leftX},${leftY} ${rightX},${rightY}`;
 
 	const dashOffset = useSharedValue(len);
 	const op = useSharedValue(0);
@@ -230,7 +245,7 @@ function AnimatedStageArrow({
 		}
 		dashOffset.value = len;
 		op.value = 0;
-		op.value = withDelay(delay, withTiming(arrow.opacity ?? 1, { duration: 90, reduceMotion: ReduceMotion.Never }));
+		op.value = withDelay(delay, withTiming(arrow.opacity ?? 1, { duration: 75, reduceMotion: ReduceMotion.Never }));
 		dashOffset.value = withDelay(delay, withTiming(0, { duration: dur, easing: EASE_OUT, reduceMotion: ReduceMotion.Never }));
 	}, [arrow, len, delay, dur, dashOffset, op]);
 
@@ -240,17 +255,19 @@ function AnimatedStageArrow({
 	}));
 
 	return (
-		<AnimatedLine
-			x1={sx}
-			y1={sy}
-			x2={ex}
-			y2={ey}
-			stroke={color}
-			strokeWidth={arrow.dashed ? 1.5 : 2.5}
-			strokeDasharray={arrow.dashed ? '4 4' : `${len}`}
-			markerEnd={`url(#${markerPrefix}-${tone})`}
-			animatedProps={animatedProps}
-		/>
+		<>
+			<AnimatedLine
+				x1={sx}
+				y1={sy}
+				x2={baseX}
+				y2={baseY}
+				stroke={color}
+				strokeWidth={arrow.dashed ? 1.5 : 2.5}
+				strokeDasharray={arrow.dashed ? '4 4' : `${len}`}
+				animatedProps={animatedProps}
+			/>
+			<Polygon points={headPoints} fill={color} opacity={arrow.opacity ?? 1} />
+		</>
 	);
 }
 

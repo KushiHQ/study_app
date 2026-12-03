@@ -1,13 +1,13 @@
 // Course Overview: matches OpenPencil 08 · Course Overview
 // (uninterrupted course-hue top glow, dual progress rings, numbered syllabus unit cards with inline progress & Unit Quiz strip).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from 'urql';
 import * as Sentry from '@sentry/react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, Check, ChevronDown, Layers, Lock, PenLine, Target, Trophy } from 'lucide-react-native';
-import { COURSE, ENROLL, UPDATE_ENROLLMENT } from '../../../lib/api/queries';
+import { COURSE, ENROLL, UNENROLL, UPDATE_ENROLLMENT } from '../../../lib/api/queries';
 import type { CourseOutline, CourseProgress, Plan, Today } from '../../../lib/api/types';
 import { errorText, gql } from '../../../lib/api/client';
 import { isCompleted, useProgress } from '../../../lib/progress';
@@ -463,12 +463,43 @@ function PlanCard({ slug, p, onSaved }: { slug: string; p: CourseProgress | null
 		}
 	};
 
+	const remove = () => {
+		Alert.alert(
+			'Remove from your courses?',
+			'This removes the course from your home list and Today plan. Your lesson progress and scores stay saved if you add it again.',
+			[
+				{ text: 'Cancel', style: 'cancel' },
+				{
+					text: 'Remove',
+					style: 'destructive',
+					onPress: async () => {
+						setBusy(true);
+						setErr('');
+						try {
+							await gql(UNENROLL, { slug });
+							setEdit(false);
+							onSaved();
+						} catch (e) {
+							setErr(errorText(e));
+						} finally {
+							setBusy(false);
+						}
+					}
+				}
+			]
+		);
+	};
+
 	if (enrolled && !edit)
 		return (
-			<Card style={{ gap: 6, borderRadius: 20 }}>
+			<Card style={{ gap: 8, borderRadius: 20 }}>
 				<T v="bodyStrong">In your courses</T>
 				<T v="small">{p?.enrollment?.examDate ? `Exam on ${shortDate(p.enrollment.examDate)}. Today's plan paces you to it.` : 'No exam date yet. Add one and Today paces you to it.'}</T>
-				<Button small kind="solid" title="Change plan" onPress={() => setEdit(true)} style={{ alignSelf: 'flex-start', marginTop: 4 }} />
+				{err ? <T color={t.danger}>{err}</T> : null}
+				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+					<Button small kind="solid" title="Change plan" onPress={() => setEdit(true)} disabled={busy} />
+					<Button small kind="ghost" title="Remove" onPress={remove} busy={busy} />
+				</View>
 			</Card>
 		);
 

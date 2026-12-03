@@ -54,6 +54,7 @@ export const LAB = `query Lab($slug: String!, $id: ID!, $preview: ID) { lab(cour
 
 export const ENROLL = `mutation Enroll($slug: String!, $examDate: NaiveDate, $studyDays: [Int!]) { enroll(courseSlug: $slug, examDate: $examDate, studyDays: $studyDays) { ${PROGRESS} } }`;
 export const UPDATE_ENROLLMENT = `mutation UpdateEnrollment($slug: String!, $examDate: NaiveDate, $studyDays: [Int!]) { updateEnrollment(courseSlug: $slug, examDate: $examDate, studyDays: $studyDays) { ${PROGRESS} } }`;
+export const UNENROLL = `mutation Unenroll($slug: String!) { unenroll(courseSlug: $slug) }`;
 export const SYNC = `mutation Sync($events: [ProgressEventInput!]!) { syncProgress(events: $events) }`;
 
 export const REQUEST_CODE = `mutation RequestCode($email: String!) { requestEmailCode(email: $email) }`;

@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { ArrowRight } from 'lucide-react-native';
+import { ArrowRight, X } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import type { CourseCard as Card, CourseProgress } from '../lib/api/types';
 import { alpha, fonts, mix, useTheme, useTint } from '../lib/theme';
@@ -7,7 +7,7 @@ import { plain } from '../lib/html';
 import { courseHref } from '../lib/nav';
 import { LuminousBg, Meter, Press, hair } from './ui';
 
-export function CourseCard({ card, progress, compact }: { card?: Card; progress?: CourseProgress; compact?: boolean }) {
+export function CourseCard({ card, progress, compact, onRemove }: { card?: Card; progress?: CourseProgress; compact?: boolean; onRemove?: () => void }) {
 	const t = useTheme();
 	const router = useRouter();
 	const slug = card?.slug ?? progress!.courseSlug;
@@ -60,17 +60,41 @@ export function CourseCard({ card, progress, compact }: { card?: Card; progress?
 				) : (
 					<View />
 				)}
-				<View
-					style={{
-						width: 30,
-						height: 30,
-						borderRadius: 15,
-						backgroundColor: alpha(hue.base, t.name === 'night' ? 0.14 : 0.1),
-						alignItems: 'center',
-						justifyContent: 'center'
-					}}
-				>
-					<ArrowRight size={15} color={hue.ink} />
+				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+					{onRemove ? (
+						<Press
+							haptic
+							hitSlop={8}
+							onPress={(e) => {
+								e.stopPropagation();
+								onRemove();
+							}}
+							accessibilityRole="button"
+							accessibilityLabel={`Remove ${code || title} from your courses`}
+							style={{
+								width: 30,
+								height: 30,
+								borderRadius: 15,
+								backgroundColor: alpha(t.muted, t.name === 'night' ? 0.14 : 0.1),
+								alignItems: 'center',
+								justifyContent: 'center'
+							}}
+						>
+							<X size={14} color={t.muted} />
+						</Press>
+					) : null}
+					<View
+						style={{
+							width: 30,
+							height: 30,
+							borderRadius: 15,
+							backgroundColor: alpha(hue.base, t.name === 'night' ? 0.14 : 0.1),
+							alignItems: 'center',
+							justifyContent: 'center'
+						}}
+					>
+						<ArrowRight size={15} color={hue.ink} />
+					</View>
 				</View>
 			</View>
 

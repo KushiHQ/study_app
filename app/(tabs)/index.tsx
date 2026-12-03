@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { RefreshControl, Text, View } from 'react-native';
+import { Alert, RefreshControl, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery } from 'urql';
 import { ArrowRight, BookOpen, Calendar, ChevronRight, Layers, PenLine, PlayCircle, Target, TrendingUp } from 'lucide-react-native';
-import { HOME } from '../../lib/api/queries';
+import { HOME, UNENROLL } from '../../lib/api/queries';
 import type { Access, CourseProgress, Today, TodayItem } from '../../lib/api/types';
-import { errorText } from '../../lib/api/client';
+import { errorText, gql } from '../../lib/api/client';
 import { plain } from '../../lib/html';
 import { courseHref, greeting, lessonHref, todayHref } from '../../lib/nav';
 import { useSession } from '../../lib/session';
@@ -216,7 +216,32 @@ export default function TodayScreen() {
 						</Press>
 					</View>
 					{data.myCourses.map((c) => (
-						<CourseCard key={c.courseSlug} progress={c} compact />
+						<CourseCard
+							key={c.courseSlug}
+							progress={c}
+							compact
+							onRemove={() =>
+								Alert.alert(
+									`Remove ${c.courseCode || plain(c.courseTitle)}?`,
+									'This removes the course from your list. Your lesson progress and scores stay saved if you add it again.',
+									[
+										{ text: 'Cancel', style: 'cancel' },
+										{
+											text: 'Remove',
+											style: 'destructive',
+											onPress: async () => {
+												try {
+													await gql(UNENROLL, { slug: c.courseSlug });
+													refetch({ requestPolicy: 'network-only' });
+												} catch (e) {
+													Alert.alert('Could not remove course', errorText(e));
+												}
+											}
+										}
+									]
+								)
+							}
+						/>
 					))}
 				</View>
 			) : null}

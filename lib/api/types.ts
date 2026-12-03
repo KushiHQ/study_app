@@ -49,6 +49,7 @@ export type Block = Keyed &
 		| { type: 'widget'; kind: WidgetKind; title?: string; config: Record<string, unknown>; caption?: Html }
 		| TraceBlock
 		| PlotBlock
+		| StageBlock
 	);
 
 /** A graph of functions or data (study_content schema/bundle.ts). Formulas arrive already sampled as points. */
@@ -89,6 +90,62 @@ export interface PlotBlock {
 	snap?: number;
 	series: PlotSeries[];
 	marks?: PlotMark[];
+	caption?: Html;
+}
+
+export type StageTone = 'blue' | 'amber' | 'purple' | 'green' | 'rose' | 'neutral' | 'muted' | 'dashed';
+export type StageDecorKind = 'bracket' | 'hline' | 'vline' | 'box' | 'label';
+
+export interface StageToken {
+	col: number;
+	row: number;
+	text: string;
+	tone?: StageTone;
+	from?: [number, number];
+	beat?: 0 | 1 | 2;
+	opacity?: number;
+	strike?: boolean;
+	pulse?: boolean;
+	span?: number;
+}
+
+export interface StageArrow {
+	from: [number, number];
+	to: [number, number];
+	tone?: StageTone;
+	beat?: 0 | 1 | 2;
+	dashed?: boolean;
+	opacity?: number;
+}
+
+export interface StageDecor {
+	kind: StageDecorKind;
+	col: number;
+	row: number;
+	colEnd?: number;
+	rowEnd?: number;
+	text?: string;
+	tone?: StageTone;
+	opacity?: number;
+}
+
+export interface StageStep {
+	title: string;
+	tag?: string;
+	tone?: StageTone;
+	html: Html;
+	tokens: StageToken[];
+	arrows?: StageArrow[];
+	decor?: StageDecor[];
+}
+
+export interface StageBlock {
+	type: 'stage';
+	title: string;
+	cols: number;
+	decor?: StageDecor[];
+	hint?: string;
+	steps: StageStep[];
 	caption?: Html;
 }
 

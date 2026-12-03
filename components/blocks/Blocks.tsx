@@ -19,6 +19,7 @@ import { Diagram } from './Diagram';
 import { Figure } from './Figure';
 import { Trace } from './Trace';
 import { Plot } from './Plot';
+import { Stage } from './Stage';
 import { VisiblePlayback, type PlaybackViewport } from './VisiblePlayback';
 
 type RevealStep = (step: View) => void;
@@ -102,6 +103,8 @@ function BlockView({ b, hue, width, autoplay, onLongPress, onStepReveal }: { b: 
 				return width > 0 ? <Trace block={b} hue={hue} width={width} autoplay={autoplay} /> : null;
 			case 'plot':
 				return width > 0 ? <Plot block={b} hue={hue} width={width} /> : null;
+			case 'stage':
+				return width > 0 ? <Stage block={b} hue={hue} width={width} autoplay={autoplay} /> : null;
 			case 'widget':
 				return <Widget kind={b.kind} title={b.title} config={b.config} caption={b.caption} hue={hue} />;
 			default:

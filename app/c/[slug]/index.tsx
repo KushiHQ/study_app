@@ -6,7 +6,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from 'urql';
 import * as Sentry from '@sentry/react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, Check, ChevronDown, Layers, Lock, PenLine, Target, Trophy } from 'lucide-react-native';
+import { ArrowRight, Check, ChevronDown, Clock, Layers, Lock, PenLine, Target, Trophy } from 'lucide-react-native';
 import { COURSE, ENROLL, UNENROLL, UPDATE_ENROLLMENT } from '../../../lib/api/queries';
 import type { CourseOutline, CourseProgress, Plan, Today } from '../../../lib/api/types';
 import { errorText, gql } from '../../../lib/api/client';
@@ -152,6 +152,25 @@ function CourseScreenInner({ slug }: { slug: string }) {
 					<Tool label="Practice" sub={`${c.practiceCount} Qs`} Icon={PenLine} onPress={() => router.push(`/c/${c.card.slug}/practice` as never)} disabled={!c.practiceCount} />
 					<Tool label="Final quiz" sub={p?.finalQuizBest != null ? `${Math.round(p.finalQuizBest * 100)}%` : `${c.finalQuizCount} Qs`} Icon={Trophy} onPress={() => router.push(quizHref(c.card.slug, 'final') as never)} disabled={!c.finalQuizCount} />
 				</View>
+
+				{/* University Mock Exam Card */}
+				<Card
+					onPress={() => router.push(`/c/${c.card.slug}/exam` as never)}
+					tint={t.amber}
+					tintStrength={t.name === 'night' ? 11 : 7}
+					style={{ padding: 15, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+				>
+					<View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: alpha(t.amber, 0.16), alignItems: 'center', justifyContent: 'center' }}>
+						<Clock size={18} color={t.accent} />
+					</View>
+					<View style={{ flex: 1, gap: 2 }}>
+						<Text style={{ fontFamily: fonts.bodyBold, fontSize: 14.5, color: t.fg }}>University Mock Exam</Text>
+						<Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 12, color: t.muted }}>
+							Timed theory paper · AI rubric marking &amp; weak-lesson map
+						</Text>
+					</View>
+					<ArrowRight size={16} color={t.accent} />
+				</Card>
 
 				{/* Syllabus Header */}
 				<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>

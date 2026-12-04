@@ -49,6 +49,12 @@ export const LESSON = `query Lesson($slug: String!, $id: ID!, $preview: ID) {
 export const UNIT_QUIZ = `query UnitQuiz($slug: String!, $id: ID!, $preview: ID) { unitQuiz(courseSlug: $slug, unitId: $id, previewVersionId: $preview) }`;
 export const FINAL_QUIZ = `query FinalQuiz($slug: String!, $preview: ID) { finalQuiz(courseSlug: $slug, previewVersionId: $preview) }`;
 export const PRACTICE = `query Practice($slug: String!, $preview: ID) { practice(courseSlug: $slug, previewVersionId: $preview) }`;
+export const MOCK_EXAM_HISTORY = `query MockExamHistory($slug: String!) { mockExamHistory(courseSlug: $slug) }`;
+export const MOCK_EXAM_ATTEMPT = `query MockExamAttempt($id: ID!) { mockExamAttempt(attemptId: $id) }`;
+export const START_MOCK_EXAM = `mutation StartMockExam($slug: String!, $mode: String, $forceNew: Boolean) { startMockExam(courseSlug: $slug, mode: $mode, forceNew: $forceNew) }`;
+export const SUBMIT_MOCK_EXAM = `mutation SubmitMockExam($slug: String!, $paperId: ID!, $selectedQuestions: [Int!]!, $answersJson: String!, $elapsedSeconds: Int!) {
+	submitMockExam(courseSlug: $slug, paperId: $paperId, selectedQuestions: $selectedQuestions, answersJson: $answersJson, elapsedSeconds: $elapsedSeconds)
+}`;
 export const FLASHCARDS = `query Flashcards($slug: String!, $preview: ID) { flashcards(courseSlug: $slug, previewVersionId: $preview) }`;
 export const LAB = `query Lab($slug: String!, $id: ID!, $preview: ID) { lab(courseSlug: $slug, labId: $id, previewVersionId: $preview) }`;
 

@@ -11,6 +11,8 @@ import { gql, type GqlError } from './api/client';
 import { SYNC } from './api/queries';
 import type { ProgressEvent } from './api/types';
 import { onSessionChange } from './session';
+import { useStudyPrefs } from './prefs';
+import { syncSmartReminders } from './reminders';
 
 type Stored = ProgressEvent & { userId: string };
 export type NewEvent = Omit<ProgressEvent, 'eventId' | 'at'>;
@@ -45,7 +47,11 @@ let flushing = false;
 export function track(e: NewEvent) {
 	const s = useProgress.getState();
 	if (!s.userId) return;
-	if (e.kind === 'lesson_complete' && e.lessonId) useProgress.setState({ completed: { ...s.completed, [e.lessonId]: true } });
+	if (e.kind === 'lesson_complete' && e.lessonId) {
+		useProgress.setState({ completed: { ...s.completed, [e.lessonId]: true } });
+		useStudyPrefs.getState().recordLessonToday();
+		syncSmartReminders({ studiedToday: true }).catch(() => {});
+	}
 	if (e.kind === 'lesson_uncomplete' && e.lessonId) useProgress.setState({ completed: { ...s.completed, [e.lessonId]: false } });
 	if (e.kind === 'practice_mark' && e.itemId) useProgress.setState({ practice: { ...s.practice, [e.itemId]: !!e.gotIt } });
 	const ev: Stored = JSON.parse(JSON.stringify({ ...e, eventId: Crypto.randomUUID(), at: new Date().toISOString(), userId: s.userId }));

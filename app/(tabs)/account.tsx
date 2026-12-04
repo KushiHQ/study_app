@@ -8,7 +8,9 @@ import type { Access, Department, Level, User } from '../../lib/api/types';
 import { errorText, gql } from '../../lib/api/client';
 import { useSession } from '../../lib/session';
 import { unregisterPush } from '../../lib/services';
-import { useStudyPrefs } from '../../lib/prefs';
+import { REMINDER_TIMES, useStudyPrefs, type DailyGoal, type ReminderTime } from '../../lib/prefs';
+import { disableSmartReminders, enableSmartReminders, syncSmartReminders } from '../../lib/reminders';
+import { lagosToday } from '../../lib/study/srs';
 import { useFocus } from '../../lib/focus';
 import { alpha, fonts, radius, useTheme, useThemeChoice, type ThemeChoice } from '../../lib/theme';
 import { daysLeft } from '../../lib/study/trial';
@@ -49,8 +51,35 @@ export default function Account() {
 		focusMinutes,
 		setFocusMinutes,
 		breakMinutes,
-		setBreakMinutes
+		setBreakMinutes,
+		dailyGoal,
+		setDailyGoal,
+		reminderEnabled,
+		reminderTime,
+		setReminderTime,
+		studyLog
 	} = useStudyPrefs();
+
+	const studiedTodayLocal = (studyLog[lagosToday()] ?? 0) > 0;
+	const onToggleReminder = async (next: boolean) => {
+		if (!next) {
+			await disableSmartReminders();
+			return;
+		}
+		const ok = await enableSmartReminders(reminderTime, { studiedToday: studiedTodayLocal });
+		if (!ok) {
+			Alert.alert(
+				'Notifications are off',
+				'Enable notifications for Kushi Study in your phone settings to receive daily study reminders.'
+			);
+		}
+	};
+	const onPickReminderTime = async (time: ReminderTime) => {
+		setReminderTime(time);
+		if (reminderEnabled) {
+			await syncSmartReminders({ studiedToday: studiedTodayLocal });
+		}
+	};
 
 	const [{ data: bd }] = useQuery<{ access: Access }>({ query: BILLING, requestPolicy: 'cache-and-network' });
 	const [{ data: dl }] = useQuery<{ departments: Department[]; levels: Level[] }>({ query: DEPARTMENTS_LEVELS, requestPolicy: 'cache-first' });
@@ -247,6 +276,82 @@ export default function Account() {
 						<InfoTip text="Shows Ollie beside your Focus timer while you read lessons. Turn off for a minimal reader." label="Ollie companion info" />
 					</View>
 					<ToggleSwitch value={showOllie} onChange={setShowOllie} />
+				</View>
+
+				{/* Daily lesson goal */}
+				<View style={{ paddingVertical: 12, gap: 10, borderTopWidth: hair, borderColor: t.line }}>
+					<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+						<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+							<T v="bodyStrong">Daily lesson goal</T>
+							<InfoTip text="Target lessons per day shown on your Today tab." label="Daily goal info" />
+						</View>
+						<Text style={{ fontFamily: fonts.mono, fontSize: 12.5, color: t.accent }}>
+							{dailyGoal} {dailyGoal === 1 ? 'lesson' : 'lessons'}/day
+						</Text>
+					</View>
+					<View style={{ flexDirection: 'row', gap: 8 }}>
+						{([1, 2, 3] as DailyGoal[]).map((n) => {
+							const active = dailyGoal === n;
+							return (
+								<Press
+									key={n}
+									haptic
+									onPress={() => setDailyGoal(n)}
+									style={{
+										flex: 1,
+										height: 38,
+										borderRadius: 12,
+										alignItems: 'center',
+										justifyContent: 'center',
+										backgroundColor: active ? alpha(t.amber, 0.16) : t.surface2,
+										borderWidth: active ? 1.5 : hair,
+										borderColor: active ? t.amber : t.line
+									}}
+								>
+									<Text style={{ fontFamily: fonts.bodySemi, fontSize: 13, color: active ? t.accent : t.muted }}>
+										{n} {n === 1 ? 'lesson' : 'lessons'}
+									</Text>
+								</Press>
+							);
+						})}
+					</View>
+				</View>
+
+				{/* Smart daily study reminder */}
+				<View style={{ paddingVertical: 12, gap: 10, borderTopWidth: hair, borderColor: t.line }}>
+					<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+						<View style={{ flex: 1, gap: 2 }}>
+							<T v="bodyStrong">Smart study reminder</T>
+							<T v="small">Gentle daily nudge that auto-skips today once you finish a lesson.</T>
+						</View>
+						<ToggleSwitch value={reminderEnabled} onChange={onToggleReminder} />
+					</View>
+					{reminderEnabled ? (
+						<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 2 }}>
+							{REMINDER_TIMES.map((opt) => {
+								const active = reminderTime === opt.value;
+								return (
+									<Press
+										key={opt.value}
+										haptic
+										onPress={() => onPickReminderTime(opt.value)}
+										style={{
+											paddingHorizontal: 12,
+											paddingVertical: 8,
+											borderRadius: 12,
+											backgroundColor: active ? alpha(t.amber, 0.16) : t.surface2,
+											borderWidth: active ? 1.5 : hair,
+											borderColor: active ? t.amber : t.line
+										}}
+									>
+										<Text style={{ fontFamily: fonts.mono, fontSize: 12, color: active ? t.accent : t.muted }}>
+											{opt.label}
+										</Text>
+									</Press>
+								);
+							})}
+						</View>
+					) : null}
 				</View>
 
 				{/* Sounds */}

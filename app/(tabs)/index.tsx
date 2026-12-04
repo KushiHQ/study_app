@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Alert, RefreshControl, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery } from 'urql';
-import { ArrowRight, BookOpen, Calendar, ChevronRight, Layers, PenLine, PlayCircle, Target, TrendingUp } from 'lucide-react-native';
+import { ArrowRight, Bell, BookOpen, Calendar, Check, ChevronRight, Layers, PenLine, PlayCircle, Target, TrendingUp } from 'lucide-react-native';
 import { HOME, UNENROLL } from '../../lib/api/queries';
 import type { Access, CourseProgress, Today, TodayItem } from '../../lib/api/types';
 import { errorText, gql } from '../../lib/api/client';
@@ -10,7 +10,10 @@ import { plain } from '../../lib/html';
 import { courseHref, greeting, lessonHref, todayHref } from '../../lib/nav';
 import { useSession } from '../../lib/session';
 import { daysLeft } from '../../lib/study/trial';
+import { lagosToday } from '../../lib/study/srs';
 import { useProgress } from '../../lib/progress';
+import { buildWeekStrip, formatReminderTime, useStudyPrefs, type DailyGoal } from '../../lib/prefs';
+import { enableSmartReminders, syncSmartReminders } from '../../lib/reminders';
 import { alpha, fonts, radius, useTheme, useTint } from '../../lib/theme';
 import { Button, Card, ErrorBox, Eyebrow, Meter, Press, Reveal, Screen, T, hair } from '../../components/ui';
 import { TopBar } from '../../components/TopBar';
@@ -95,6 +98,43 @@ export default function TodayScreen() {
 
 	const dateLine = useMemo(() => formattedToday(), []);
 	const streak = today?.streakDays ?? 0;
+	const { dailyGoal, setDailyGoal, studyLog, reminderEnabled, reminderTime } = useStudyPrefs();
+	const todayKey = lagosToday();
+	const localTodayCount = studyLog[todayKey] ?? 0;
+	const studiedToday = Boolean(today?.studiedToday || localTodayCount > 0);
+	const lessonsToday = Math.max(localTodayCount, today?.studiedToday ? 1 : 0);
+	const goalHit = lessonsToday >= dailyGoal;
+	const weekDots = useMemo(
+		() => buildWeekStrip(studyLog, streak, studiedToday),
+		[studyLog, streak, studiedToday]
+	);
+
+	useEffect(() => {
+		if (!data) return;
+		syncSmartReminders({
+			studiedToday,
+			streakDays: streak,
+			courseCode: heroCourse?.courseCode ?? null
+		}).catch(() => {});
+	}, [data, studiedToday, streak, heroCourse?.courseCode, reminderEnabled, reminderTime]);
+
+	const onQuickReminder = async () => {
+		if (reminderEnabled) {
+			router.push('/account');
+			return;
+		}
+		const ok = await enableSmartReminders(reminderTime, {
+			studiedToday,
+			streakDays: streak,
+			courseCode: heroCourse?.courseCode ?? null
+		});
+		if (!ok) {
+			Alert.alert(
+				'Notifications are off',
+				'Turn on notifications for Kushi Study in your phone settings to get gentle daily reminders.'
+			);
+		}
+	};
 
 	return (
 		<Screen
@@ -146,6 +186,130 @@ export default function TodayScreen() {
 						<Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 12, color: t.muted }}>
 							{rightStat.label}
 						</Text>
+					</Card>
+				</Reveal>
+			) : null}
+
+			{/* Daily Goal + 7-Day Consistency Strip */}
+			{data ? (
+				<Reveal follow>
+					<Card
+						tint={goalHit ? t.success : t.amber}
+						tintStrength={t.name === 'night' ? 9 : 6}
+						style={{ padding: 16, borderRadius: 20, gap: 13 }}
+					>
+						<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+							<View style={{ gap: 2, flex: 1 }}>
+								<Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.1, textTransform: 'uppercase', color: goalHit ? t.success : t.accent }}>
+									{goalHit ? 'Daily goal hit' : 'Daily goal'}
+								</Text>
+								<Text style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: t.fg }}>
+									{lessonsToday} of {dailyGoal} {dailyGoal === 1 ? 'lesson' : 'lessons'} today
+								</Text>
+							</View>
+							<View style={{ flexDirection: 'row', gap: 5 }}>
+								{([1, 2, 3] as DailyGoal[]).map((n) => {
+									const activeGoal = dailyGoal === n;
+									return (
+										<Press
+											key={n}
+											haptic
+											onPress={() => setDailyGoal(n)}
+											accessibilityRole="button"
+											accessibilityLabel={`Set daily goal to ${n} ${n === 1 ? 'lesson' : 'lessons'}`}
+											style={{
+												width: 30,
+												height: 28,
+												borderRadius: 9,
+												alignItems: 'center',
+												justifyContent: 'center',
+												backgroundColor: activeGoal ? t.amber : t.surface2,
+												borderWidth: hair,
+												borderColor: activeGoal ? t.amber : t.line
+											}}
+										>
+											<Text style={{ fontFamily: fonts.mono, fontSize: 12, color: activeGoal ? t.onAmber : t.muted }}>
+												{n}
+											</Text>
+										</Press>
+									);
+								})}
+							</View>
+						</View>
+
+						<Meter value={Math.min(1, lessonsToday / dailyGoal)} color={goalHit ? t.success : t.amber} height={6} />
+
+						{/* M T W T F S S 7-Day Circles */}
+						<View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2 }}>
+							{weekDots.map((d) => (
+								<View key={d.day} style={{ alignItems: 'center', gap: 5, flex: 1 }}>
+									<View
+										style={{
+											width: 30,
+											height: 30,
+											borderRadius: 15,
+											alignItems: 'center',
+											justifyContent: 'center',
+											backgroundColor: d.done ? t.amber : t.surface2,
+											borderWidth: d.isToday && !d.done ? 1.5 : hair,
+											borderColor: d.done ? t.amber : d.isToday ? t.accent : t.line
+										}}
+									>
+										{d.done ? (
+											<Check size={15} color={t.onAmber} strokeWidth={3} />
+										) : (
+											<View
+												style={{
+													width: 5,
+													height: 5,
+													borderRadius: 3,
+													backgroundColor: d.isToday ? t.accent : t.line2
+												}}
+											/>
+										)}
+									</View>
+									<Text
+										style={{
+											fontFamily: fonts.mono,
+											fontSize: 10,
+											color: d.done || d.isToday ? t.accent : t.muted
+										}}
+									>
+										{d.label}
+									</Text>
+								</View>
+							))}
+						</View>
+
+						{/* Reminder Quick Pill */}
+						<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: hair, borderColor: t.line }}>
+							<Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 12, color: t.muted, flex: 1 }}>
+								{reminderEnabled
+									? `Smart reminder · ${formatReminderTime(reminderTime)} (skips if done)`
+									: 'Gentle evening nudge — skips days you study'}
+							</Text>
+							<Press
+								haptic
+								onPress={onQuickReminder}
+								hitSlop={8}
+								style={{
+									flexDirection: 'row',
+									alignItems: 'center',
+									gap: 5,
+									paddingHorizontal: 10,
+									paddingVertical: 5,
+									borderRadius: radius.pill,
+									backgroundColor: reminderEnabled ? alpha(t.amber, 0.14) : t.surface2,
+									borderWidth: hair,
+									borderColor: reminderEnabled ? alpha(t.amber, 0.35) : t.line
+								}}
+							>
+								<Bell size={12} color={reminderEnabled ? t.accent : t.muted} />
+								<Text style={{ fontFamily: fonts.bodySemi, fontSize: 11.5, color: reminderEnabled ? t.accent : t.fg }}>
+									{reminderEnabled ? formatReminderTime(reminderTime) : 'Turn on'}
+								</Text>
+							</Press>
+						</View>
 					</Card>
 				</Reveal>
 			) : null}
